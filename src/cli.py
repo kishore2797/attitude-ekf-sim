@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from .mekf import SimulationResult, run_simulation
+from .nees import OutageWindow, format_nees_report, run_monte_carlo_nees
 
 
 def format_convergence_markdown(result: SimulationResult) -> str:
@@ -42,9 +43,19 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Run deterministic spacecraft quaternion MEKF attitude simulation."
     )
+    parser.add_argument(
+        "--mode",
+        choices=("convergence", "nees", "outage"),
+        default="convergence",
+    )
     parser.add_argument("--duration-s", type=float, default=60.0)
     parser.add_argument("--dt-s", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--runs", type=int, default=40)
+    parser.add_argument("--q-scale", type=float, default=1.0)
+    parser.add_argument("--confidence", type=float, default=0.95)
+    parser.add_argument("--outage-start", type=float, default=20.0)
+    parser.add_argument("--outage-end", type=float, default=35.0)
     parser.add_argument(
         "--format",
         choices=("markdown", "json"),
@@ -54,16 +65,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
-    result = run_simulation(
-        duration_s=args.duration_s,
-        dt_s=args.dt_s,
-        seed=args.seed,
-    )
-    rendered = (
-        result.to_json(indent=2)
-        if args.output_format == "json"
-        else format_convergence_markdown(result)
-    )
+    if args.mode == "convergence":
+        result = run_simulation(
+            duration_s=args.duration_s,
+            dt_s=args.dt_s,
+            seed=args.seed,
+        )
+        rendered = (
+            result.to_json(indent=2)
+            if args.output_format == "json"
+            else format_convergence_markdown(result)
+        )
+    else:
+        outages = (
+            (OutageWindow(args.outage_start, args.outage_end),)
+            if args.mode == "outage"
+            else ()
+        )
+        report = run_monte_carlo_nees(
+            num_runs=args.runs,
+            duration_s=args.duration_s,
+            dt_s=args.dt_s,
+            base_seed=args.seed,
+            q_scale=args.q_scale,
+            confidence=args.confidence,
+            outages=outages,
+        )
+        rendered = (
+            report.to_json(indent=2)
+            if args.output_format == "json"
+            else format_nees_report(report)
+        )
     print(rendered)
 
     if args.out is not None:
