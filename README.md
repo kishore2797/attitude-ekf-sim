@@ -48,6 +48,16 @@ python3 -m src.cli
 python3 -m src.cli --format json --out sim_report.json
 ```
 
+### Monte Carlo NEES Covariance Realism & Star-Tracker Outage Benchmark
+
+```bash
+python3 -m src.cli --mode nees --runs 40 --duration-s 60
+python3 -m src.cli --mode outage --runs 40 --duration-s 60 --outage-start 20 --outage-end 35
+python3 -m src.cli --mode nees --runs 25 --q-scale 0.01 --format json --out nees_overconfident.json
+```
+
+The `src.nees` module implements exact regularized incomplete-gamma chi-square acceptance bounds, Cholesky-based NEES computation (`e^T P^-1 e`), correlated discrete gyro ARW/RRW stochastic truth sampling matching `Qd`, and star-tracker blackout recovery metrics.
+
 ---
 
 ## Running Tests
